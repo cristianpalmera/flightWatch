@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  trips        Trip[]
+}
+
+enum TripStatus {
+  ACTIVE // monitoreándose
+  DECIDED // se envió recomendación final
+  EXPIRED // pasó la fecha de viaje
+  CANCELLED // cancelado por el usuario
+}
+
+enum AlertLevel {
+  ESPERA
+  ATENTO
+  COMPRA_YA
+}
+
+model Trip {
+  id            String     @id @default(cuid())
+  user          User       @relation(fields: [userId], references: [id])
+  userId        String
+  rawPrompt     String // prompt original del usuario
+  originIata    String // p. ej. BOG
+  destIata      String // p. ej. BAQ
+  departDates   String[] // fechas candidatas de ida, ISO yyyy-mm-dd
+  returnDates   String[] // fechas candidatas de regreso (vacío = solo ida)
+  wtpCop        Int // disposición a pagar, en COP
+  adults        Int        @default(1)
+  constraints   Json? // { maxStops, airlinePrefs, baggage, notes }
+  status        TripStatus @default(ACTIVE)
+  currentLevel  AlertLevel @default(ESPERA)
+  checkEveryHrs Int        @default(12)
+  createdAt     DateTime   @default(now())
+  snapshots     PriceSnapshot[]
+  alerts        Alert[]
+
+  @@index([userId, status])
+}
+
+model PriceSnapshot {
+  id         String   @id @default(cuid())
+  trip       Trip     @relation(fields: [tripId], references: [id])
+  tripId     String
+  departDate String // combinación concreta evaluada
+  returnDate String? // null si solo ida
+  priceCop   Int // precio total por persona
+  airline    String?
+  stops      Int?
+  deepLink   String? // link a Google Flights / aerolínea
+  takenAt    DateTime @default(now())
+
+  @@index([tripId, takenAt])
+}
+
+model Alert {
+  id           String     @id @default(cuid())
+  trip         Trip       @relation(fields: [tripId], references: [id])
+  tripId       String
+  level        AlertLevel
+  priceCop     Int
+  reason       String // explicación legible de la regla disparada
+  emailSent    Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  @@index([tripId, createdAt])
+}
