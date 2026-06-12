@@ -45,10 +45,13 @@ export default function DashboardClient() {
 
   return (
     <div className="container">
-      <div className="row spread" style={{ marginBottom: 24 }}>
+      <div className="row spread" style={{ marginBottom: 6 }}>
         <h1>✈️ FlightWatch</h1>
         <button className="secondary" onClick={logout}>Salir</button>
       </div>
+      <p className="muted" style={{ marginBottom: 26 }}>
+        Tu radar de precios: te avisamos al correo cuando sea el momento de comprar.
+      </p>
 
       <PromptFlow onCreated={refresh} activeCount={trips.filter((t) => t.status === "ACTIVE").length} />
 
@@ -120,7 +123,7 @@ function PromptFlow({ onCreated, activeCount }: { onCreated: () => void; activeC
       {clarification && <p className="error" style={{ color: "var(--yellow)" }}>🤔 {clarification}</p>}
 
       {plan && (
-        <div style={{ marginTop: 16, background: "var(--bg)", borderRadius: 8, padding: 16 }}>
+        <div className="plan-confirm">
           <h2>Confirma tu plan</h2>
           <p><strong>{plan.originCity} ({plan.originIata}) → {plan.destCity} ({plan.destIata})</strong></p>
           <p>Ida: {plan.departDates.join(" o ")}</p>
@@ -152,7 +155,11 @@ function TripCard({ trip, onChanged }: { trip: Trip; onChanged: () => void }) {
   return (
     <div className="card">
       <div className="row spread">
-        <h2>{trip.originIata} → {trip.destIata}</h2>
+        <div className="route">
+          <span>{trip.originIata}</span>
+          <span className="arrow">✈</span>
+          <span>{trip.destIata}</span>
+        </div>
         <span className={`badge ${trip.currentLevel}`}>{LEVEL_LABEL[trip.currentLevel]}</span>
       </div>
       <p className="muted">
@@ -168,12 +175,28 @@ function TripCard({ trip, onChanged }: { trip: Trip; onChanged: () => void }) {
         <div style={{ height: 180, marginTop: 8 }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data}>
-              <XAxis dataKey="fecha" fontSize={11} />
-              <YAxis fontSize={11} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={40} />
-              <Tooltip formatter={(v) => [`${cop(Number(v))} COP`, "Precio"]} />
+              <defs>
+                <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#38bdf8" />
+                  <stop offset="100%" stopColor="#818cf8" />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="fecha" fontSize={11} stroke="#3a4a6b" tick={{ fill: "#8b97b8" }} />
+              <YAxis fontSize={11} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={40}
+                stroke="#3a4a6b" tick={{ fill: "#8b97b8" }} />
+              <Tooltip
+                formatter={(v) => [`${cop(Number(v))} COP`, "Precio"]}
+                contentStyle={{
+                  background: "#0c1322",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  borderRadius: 10,
+                  color: "#e8edf7",
+                }}
+                labelStyle={{ color: "#8b97b8" }}
+              />
               <ReferenceLine y={trip.wtpCop} stroke="var(--green)" strokeDasharray="4 4"
                 label={{ value: "Tu presupuesto", fontSize: 11, fill: "var(--green)" }} />
-              <Line type="monotone" dataKey="precio" stroke="var(--primary)" dot={false} strokeWidth={2} />
+              <Line type="monotone" dataKey="precio" stroke="url(#lineGrad)" dot={false} strokeWidth={2.5} />
             </LineChart>
           </ResponsiveContainer>
         </div>
